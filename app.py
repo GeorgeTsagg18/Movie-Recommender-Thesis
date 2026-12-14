@@ -3,6 +3,7 @@ os.environ["HDF5_USE_FILE_LOCKING"] = "FALSE"
 os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'
 
 import base64
+import threading
 import cv2
 import numpy as np
 from flask import Flask, render_template, request, jsonify
@@ -16,6 +17,7 @@ app = Flask(__name__)
 # 1. Φόρτωση Μοντέλου Συναισθημάτων
 print("Φόρτωση του εκπαιδευμένου μοντέλου συναισθημάτων...")
 emotion_model = load_model('emotion_model.h5')
+model_lock = threading.Lock()
 input_channels = emotion_model.input_shape[-1]
 emotion_labels = ['Angry', 'Disgust', 'Fear', 'Happy', 'Neutral', 'Sad', 'Surprise']
 print(f"Το μοντέλο φορτώθηκε ({input_channels} channels).")
@@ -100,8 +102,9 @@ def analyze_and_recommend():
 
         roi_input = np.expand_dims(roi_input, axis=0) # (1, 48, 48, C)
 
-        # Πρόβλεψη συναισθήματος
-        preds = emotion_model.predict(roi_input, verbose=0)[0]
+        # Πρόβλεψη συναισθήματος (thread-safe για χρήση με Gunicorn threads)
+        with model_lock:
+            preds = emotion_model.predict(roi_input, verbose=0)[0]
         max_idx = int(np.argmax(preds))
         dominant_emotion = emotion_labels[max_idx]
         confidence = float(preds[max_idx] * 100)
@@ -168,10 +171,10 @@ def recommend_manual():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 if __name__ == '__main__':
-    # Τρέχει σε όλες τις διεπαφές (0.0.0.0) στη θύρα 5000 ώστε να ανοίγει απρόσκοπτα από τα Windows
+    port = int(os.environ.get('PORT', 5000))
     print("\n" + "="*60)
     print("🚀 Το Web App εκκινεί! Άνοιξε στον browser σου:")
-    print("👉 http://localhost:5000")
+    print(f"👉 http://localhost:{port}")
     print("="*60 + "\n")
-    app.run(host='0.0.0.0', port=5000, debug=False)
+    app.run(host='0.0.0.0', port=port, debug=False)
 

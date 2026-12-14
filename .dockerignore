@@ -1,0 +1,9 @@
+venv/
+fer2013/
+.git/
+__pycache__/
+*.pyc
+.DS_Store
+.vscode/
+train_emotion_model.py
+webcam_test.py
