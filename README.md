@@ -1,27 +1,42 @@
-# Emotion-Aware Movie Recommender 🎬😊
+# MoodFlix
 
-**A movie recommendation system that reads your facial expression through your webcam and suggests films that match your mood.**
+An emotion-aware movie recommender built for a BSc thesis at the Department of Computer Science & Telecommunications, University of Thessaly.
 
-🎓 BSc thesis, Department of Computer Science & Telecommunications, University of Thessaly
-🚧 **Status:** in progress. Emotion recognition is working; the recommendation engine is under development.
+Choose a mood manually or capture a webcam snapshot. **Mood Booster** suggests films intended to lift your mood. **Mood Mirror** suggests films that match it. Refresh the selection or switch strategies without taking another picture.
 
-<!-- Add a GIF or screenshot of webcam_test.py running: drag it into this file while editing on GitHub -->
+## Run locally
 
----
+Use Python 3.12 and run commands from the repository root. The trained model and movie catalog are included.
 
-## 💡 How It Works
-
+```bash
+git clone https://github.com/GeorgeTsagg18/Movie-Recommender-Thesis.git
+cd Movie-Recommender-Thesis
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python app.py
 ```
- Webcam frame ──► Face detection ──► CNN emotion classifier ──► Mood-to-movie mapping ──► Recommendations
-                 (OpenCV Haar)       (7 emotions, Keras)        (in development)
+
+Open [localhost on port 5000](http://localhost:5000). To enable posters, copy `.env.example` to `.env` and set either `TMDB_API_KEY` or `TMDB_READ_TOKEN`. Restart the app after editing the file. Without credentials, cards use genre artwork.
+
+## Docker
+
+```bash
+docker build -t moodflix .
+docker run --rm -p 7860:7860 moodflix
 ```
 
-1. **Capture:** OpenCV reads live frames from the webcam
-2. **Detect:** a Haar Cascade classifier finds faces in each frame
-3. **Classify:** each face is cropped, resized to 48×48 grayscale, and passed to a custom CNN that predicts one of 7 emotions: *Angry, Disgust, Fear, Happy, Neutral, Sad, Surprise*
-4. **Recommend:** the detected emotional state will be mapped to personalized movie suggestions *(in development)*
+Open [localhost on port 7860](http://localhost:7860). Add `--env-file .env` before the image name to enable posters.
 
----
+## How recommendations work
+
+1. The browser sends one JPEG snapshot to Flask when you click **Analyze Mood**. OpenCV detects the largest face. The CNN classifies its expression into Angry, Disgust, Fear, Happy, Neutral, Sad or Surprise. Manual mood selection skips this step.
+2. The most likely expression or the selected mood determines the target genres for the chosen strategy. For some negative moods, Booster excludes conflicting genres when enough films remain.
+3. The MovieLens 32M catalog contains 84,432 rated films. The default threshold of 500 votes leaves 6,226 eligible films before genre filtering.
+4. The baseline uses `WR = (v × R + m × C) / (v + m)`, where v is the vote count, R the movie average, m the vote threshold and C the mean rating across eligible movies. Each matching genre adds 0.08 to the ranking score.
+5. The app samples ten films from up to fifty top candidates and displays them in descending WR order. TMDB supplies optional posters.
+
+For repeatable example rankings, run `python movie_recommender.py` with sampling disabled by the script.
 
 ## 🧠 Model
 
@@ -37,92 +52,26 @@ A custom 4-block convolutional neural network built with TensorFlow/Keras and tr
 | Loss | Categorical cross-entropy |
 | Training | 40 epochs, batch size 64 |
 
-<!-- Add your results here, e.g.:
-**Test accuracy:** XX%
-Include a training curve or confusion matrix image if you have one.
--->
+## Project files
 
----
-
-## 🛠️ Tech Stack
-
-| Area | Technology |
+| Path | Purpose |
 |---|---|
-| Deep learning | TensorFlow, Keras |
-| Computer vision | OpenCV |
-| Machine learning | scikit-learn |
-| Language | Python |
-| Dataset | FER2013 |
+| `app.py` | Flask routes, face detection, model inference and poster lookup |
+| `movie_recommender.py` | Genre mappings, ranking and sampling |
+| `templates/`, `static/` | HTML, CSS, JavaScript and images |
+| `emotion_model.h5` | Trained Keras model |
+| `movies_catalog.csv` | Aggregated MovieLens ratings and metadata |
+| `scripts/` | Optional offline tools |
 
----
+## Optional offline tools
 
-## 💻 Getting Started
+Run these commands from the repository root. Training and catalog preparation overwrite the corresponding tracked files.
 
-### 1. Install
+- `python scripts/webcam_test.py` opens the desktop webcam demo. Press **q** to quit.
+- `python scripts/train_emotion_model.py` trains on FER2013 in `fer2013/train/` and uses `fer2013/test/` for validation. Each directory needs one subfolder per expression. The output is `emotion_model.h5`.
+- `python scripts/prepare_dataset.py` reads `movies.csv`, `ratings.csv` and `links.csv` from `ml-32m/` in the project root and generates `movies_catalog.csv`.
 
-```bash
-git clone https://github.com/GeorgeTsagg18/Movie-Recommender-Thesis.git
-cd Movie-Recommender-Thesis
-pip install -r requirements.txt
-```
-
-### 2. Try the live emotion detector
-
-A trained model (`emotion_model.h5`) is included, so you can test it right away:
-
-```bash
-python webcam_test.py
-```
-
-A window opens showing your webcam feed with the detected emotion and confidence above your face. Press **`q`** to quit.
-
-### 3. (Optional) Retrain the model
-
-Download the [FER2013 dataset from Kaggle](https://www.kaggle.com/datasets/msambare/fer2013) and place it in the project folder like this:
-
-```
-fer2013/
-├── train/
-│   ├── angry/
-│   ├── disgust/
-│   ├── ...
-│   └── surprise/
-└── test/
-    ├── angry/
-    └── ...
-```
-
-Then run:
-
-```bash
-python train_emotion_model.py
-```
-
-The new model is saved as `emotion_model.h5`.
-
----
-
-## 📁 Project Structure
-
-```
-Movie-Recommender-Thesis/
-├── train_emotion_model.py   # Builds and trains the CNN on FER2013
-├── webcam_test.py           # Real-time face detection and emotion inference
-├── emotion_model.h5         # Trained model weights
-└── requirements.txt
-```
-
----
-
-## 🗺️ Roadmap
-
-- [x] Train a CNN for 7-class facial emotion recognition
-- [x] Real-time webcam emotion detection
-- [ ] Design the emotion-to-genre/movie mapping algorithm
-- [ ] Integrate a movie database for recommendations
-- [ ] Build a user interface for the full system
-
----
+If the catalog is missing, the local app can use [MovieLens latest-small](https://grouplens.org/datasets/movielens/latest/) extracted to `ml-latest-small/`. The Docker build requires the full catalog.
 
 ## 🎬 Attribution & Data Sources
 
@@ -134,5 +83,4 @@ Movie-Recommender-Thesis/
 
 - Movie metadata and ratings aggregated from the [MovieLens 32M Dataset](https://grouplens.org/datasets/movielens/32m/) (GroupLens Research).
 - Facial emotion recognition trained on the [FER-2013 Dataset](https://www.kaggle.com/datasets/msambare/fer2013).
-
-
+- The aggregated catalog follows the [MovieLens 32M usage conditions and citation](docs/movielens-32m.txt).
