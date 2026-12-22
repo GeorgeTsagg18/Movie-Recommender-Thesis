@@ -61,14 +61,6 @@ document.addEventListener('DOMContentLoaded', () => {
             .replace(/'/g, '&#39;');
     }
 
-    function renderStars(rating) {
-        const fullStars = Math.floor(rating);
-        const hasHalf = (rating - fullStars) >= 0.4;
-        let stars = '★'.repeat(Math.min(fullStars, 5));
-        if (hasHalf && fullStars < 5) stars += '½';
-        return stars;
-    }
-
     function showAlert(message) {
         cameraAlert.textContent = message;
         cameraAlert.style.display = 'block';
@@ -308,10 +300,12 @@ document.addEventListener('DOMContentLoaded', () => {
         activeEmotion.style.display = 'block';
 
         // Dynamic mood accent color on result panel
-        const moodColor = data.emotion.color || '#00e054';
+        const moodColor = data.emotion.color || '#ff927c';
         resultPanel.style.borderColor = moodColor;
         dominantBox.style.borderColor = moodColor;
 
+        dominantBox.querySelector('.detected-label').textContent =
+            data.emotion.confidence == null ? 'Selected mood' : 'Detected mood';
         dominantEmoji.textContent = data.emotion.emoji;
         dominantName.textContent = data.emotion.label || data.emotion.name;
         if (data.emotion.confidence !== undefined && data.emotion.confidence !== null) {
@@ -430,7 +424,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <h3 class="movie-title" title="${safeTitle}">${safeTitle}</h3>
                     <div class="movie-meta-bar">
                         <div class="star-rating" title="Average rating: ${movie.rating}/5">
-                            <span class="stars-green">${renderStars(movie.rating)}</span>
+                            <span class="rating-star" aria-hidden="true">★</span>
                             <span class="rating-num">${movie.rating}</span>
                         </div>
                         <span class="votes-badge">${movie.votes.toLocaleString('en-US')} votes</span>

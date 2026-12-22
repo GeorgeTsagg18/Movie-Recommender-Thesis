@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="{{ url_for('static', filename='img/moodflix.svg') }}">
     <title>MoodFlix — Emotion-Driven Movie Recommender</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,58 +14,36 @@
     <header class="app-header">
         <div class="container header-container">
             <a href="/" class="logo-box">
-                <span class="film-trio-mark" aria-hidden="true">
-                    <span class="bar bar-orange"></span>
-                    <span class="bar bar-green"></span>
-                    <span class="bar bar-blue"></span>
-                </span>
-                <div>
-                    <h1 class="logo-title">MoodFlix</h1>
-                    <p class="logo-subtitle">Emotion Cinema</p>
-                </div>
+                <img src="{{ url_for('static', filename='img/moodflix.svg') }}" width="38" height="38" alt="">
+                <h1 class="logo-title">MoodFlix</h1>
             </a>
 
             <nav class="header-nav">
-                <a href="#scanner-section" class="nav-link">SCANNER</a>
-                <a href="#recommendations-section" class="nav-link">FILMS</a>
-                <span class="nav-pill">CNN · FER-2013</span>
-                <span class="nav-pill nav-pill-blue">MOVIELENS 32M</span>
-                <span class="nav-pill nav-pill-green">LIVE AI</span>
+                <a href="#scanner-section" class="nav-link">Mood scanner</a>
+                <a href="#recommendations-section" class="nav-link">Films</a>
             </nav>
         </div>
     </header>
 
-    <!-- Full-width Atmospheric Cinema Hero -->
     <section class="cinema-hero">
-        <div class="hero-backdrop-glow" aria-hidden="true"></div>
         <div class="container hero-inner">
-            <span class="hero-kicker">FACIAL EXPRESSION RECOGNITION × FILM DISCOVERY</span>
-            <h2 class="hero-heading">
-                Track your mood.<br>
-                <span>Discover films worth watching.</span>
-            </h2>
-            <p class="hero-sub">
-                Scan your expression via webcam and get instant film recommendations ranked across <strong>32 million+ ratings</strong>, complete with live TMDB posters.
-            </p>
-
-            <div class="hero-stats-bar">
-                <div class="stat-chip">
-                    <span class="stat-dot dot-orange"></span>
-                    <strong>84,432</strong> Films
-                </div>
-                <div class="stat-chip">
-                    <span class="stat-dot dot-green"></span>
-                    <strong>32M+</strong> Ratings
-                </div>
-                <div class="stat-chip">
-                    <span class="stat-dot dot-blue"></span>
-                    <strong>7</strong> CNN Emotions
-                </div>
-                <div class="stat-chip">
-                    <span class="stat-dot dot-purple"></span>
-                    <strong>TMDB</strong> Live Posters
-                </div>
-            </div>
+            <h2 class="hero-heading">How do you <em>feel tonight?</em></h2>
+            <p class="hero-sub">Scan your expression or pick a mood to find ten films for you.</p>
+            <svg class="soundwave" viewBox="0 0 500 190" aria-hidden="true">
+                <defs>
+                    <linearGradient id="wave">
+                        <stop stop-color="#ff9079" stop-opacity="0"/>
+                        <stop offset=".35" stop-color="#ff9079"/>
+                        <stop offset=".8" stop-color="#bc94ff"/>
+                        <stop offset="1" stop-color="#bc94ff" stop-opacity="0"/>
+                    </linearGradient>
+                </defs>
+                <g fill="none" stroke="url(#wave)" stroke-width="1.5">
+                    {% for n in range(22) %}
+                    <path d="M0 105 C110 {{ 95 - n*4 }} 130 {{ 235 - n*6 }} 220 92 S330 {{ -26 + n*12 }} 390 88 S460 {{ 158 - n*5 }} 500 95"/>
+                    {% endfor %}
+                </g>
+            </svg>
         </div>
     </section>
 
@@ -73,10 +52,7 @@
         <section id="scanner-section" class="control-grid">
             <div class="panel camera-panel">
                 <div class="panel-header">
-                    <div class="panel-title-group">
-                        <span class="panel-accent-bar bar-green"></span>
-                        <h3 class="panel-title">LIVE MOOD SCANNER</h3>
-                    </div>
+                    <h3 class="panel-title">Mood scanner</h3>
                     <span id="camera-status" class="status-indicator">INACTIVE</span>
                 </div>
 
@@ -87,9 +63,13 @@
                         <span></span><span></span><span></span><span></span>
                     </div>
                     <div id="camera-placeholder" class="camera-placeholder">
-                        <span class="placeholder-icon">🎞️</span>
-                        <p>Click <strong>"Start Camera"</strong> to activate your webcam</p>
-                        <small>Your video stays private — only a single frame is analyzed on demand</small>
+                        <svg width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+                            <rect x="4" y="13" width="40" height="28" rx="8"/>
+                            <circle cx="24" cy="27" r="8"/>
+                            <path d="M15 13l4-6h10l4 6"/>
+                        </svg>
+                        <p>Start your camera to scan your expression</p>
+                        <small>Only one snapshot is sent to the server when you select Analyze Mood.</small></small>
                     </div>
                     <div id="scan-overlay" class="scan-overlay" style="display: none;">
                         <div class="scanner-line"></div>
@@ -109,14 +89,14 @@
 
                 <!-- Recommendation Strategy Selector -->
                 <div class="strategy-selector">
-                    <span class="selector-label">RECOMMENDATION STRATEGY</span>
+                    <span class="selector-label">Film selection</span>
                     <div class="radio-group">
                         <label class="radio-label">
                             <input type="radio" name="strategy" value="booster" checked>
                             <div class="radio-card-content card-booster">
                                 <div class="radio-title-row">
-                                    <strong>🚀 Mood Booster</strong>
-                                    <span class="strategy-tag tag-green">Uplift</span>
+                                    <strong>Mood Booster</strong>
+                                    <span class="strategy-tag tag-boost">Uplift</span>
                                 </div>
                                 <small>Feel-good & uplifting films to brighten your mood</small>
                             </div>
@@ -125,8 +105,8 @@
                             <input type="radio" name="strategy" value="mirror">
                             <div class="radio-card-content card-mirror">
                                 <div class="radio-title-row">
-                                    <strong>🎭 Mood Mirror</strong>
-                                    <span class="strategy-tag tag-blue">Match</span>
+                                    <strong>Mood Mirror</strong>
+                                    <span class="strategy-tag tag-mirror">Match</span>
                                 </div>
                                 <small>Films that align directly with your current emotion</small>
                             </div>
@@ -134,9 +114,15 @@
                     </div>
                 </div>
 
+            </div>
+
+            <!-- Emotion Analysis Panel -->
+            <div id="result-panel" class="panel result-panel">
+                <div class="panel-header">
+                    <h3 class="panel-title">Pick a mood</h3>
+                </div>
                 <!-- Manual Quick Select -->
                 <div class="manual-fallback">
-                    <span class="selector-label">OR PICK AN EMOTION MANUALLY</span>
                     <div class="emotion-quick-select">
                         <button class="btn-emo" data-emo="Happy">😄 Happy</button>
                         <button class="btn-emo" data-emo="Sad">😢 Sad</button>
@@ -147,29 +133,11 @@
                         <button class="btn-emo" data-emo="Neutral">😐 Neutral</button>
                     </div>
                 </div>
-            </div>
 
-            <!-- Emotion Analysis Panel -->
-            <div id="result-panel" class="panel result-panel">
-                <div class="panel-header">
-                    <div class="panel-title-group">
-                        <span class="panel-accent-bar bar-orange"></span>
-                        <h3 class="panel-title">EMOTION TELEMETRY</h3>
-                    </div>
-                    <span class="panel-meta">7 CLASSES · SOFTMAX</span>
-                </div>
-
-                <div id="emotion-display" class="emotion-display">
+                <div id="emotion-display" class="emotion-display" aria-live="polite">
                     <div class="placeholder-state">
-                        <div class="mood-orbit" aria-hidden="true">
-                            <span>😄</span><span>😢</span><span>😠</span><span>😲</span><span>😨</span><span>😐</span>
-                        </div>
-                        <h3>Ready for screening</h3>
-                        <p>Look into the webcam and click <strong>"Analyze Mood"</strong> or select an emotion pill to generate a personalized watchlist.</p>
-                        <div class="placeholder-hints">
-                            <span class="hint-chip hint-green">✓ Real-time 48×48 CNN</span>
-                            <span class="hint-chip hint-blue">✓ Bayesian Weighted Ranking</span>
-                        </div>
+                        <h3>What are you in the mood for?</h3>
+                        <p>Choose Mood Booster for a lift or Mood Mirror for films that match how you feel.</p>
                     </div>
 
                     <div id="active-emotion" class="active-emotion" style="display: none;">
@@ -185,13 +153,13 @@
                         </div>
 
                         <div id="target-genres-box" class="target-genres-box" style="display: none;">
-                            <span class="selector-label">MATCHED GENRES FOR THIS MOOD</span>
+                            <span class="selector-label">Matching genres</span>
                             <div id="target-genres-list" class="target-genres-list"></div>
                         </div>
 
                         <!-- Probability Distribution -->
                         <div class="breakdown-container">
-                            <h4>SOFTMAX PROBABILITY HISTOGRAM</h4>
+                            <h4>Expression probabilities</h4>
                             <div id="breakdown-list" class="breakdown-list">
                                 <!-- Populated dynamically by JS -->
                             </div>
@@ -201,7 +169,7 @@
             </div>
         </section>
 
-        <!-- Letterboxd-style Film Poster Grid -->
+        <!-- Film recommendations -->
         <section id="recommendations-section" class="recommendations-section">
             <div class="section-header">
                 <div>
@@ -223,11 +191,7 @@
     <footer class="app-footer">
         <div class="container footer-content">
             <div class="footer-brand">
-                <span class="film-trio-mark film-trio-sm" aria-hidden="true">
-                    <span class="bar bar-orange"></span>
-                    <span class="bar bar-green"></span>
-                    <span class="bar bar-blue"></span>
-                </span>
+                <img src="{{ url_for('static', filename='img/moodflix.svg') }}" width="38" height="38" alt="">
                 <span><strong>MoodFlix</strong> · BSc Thesis Project (Emotion-Based Movie Recommender)</span>
             </div>
             <p>TensorFlow CNN (FER-2013) · OpenCV · MovieLens 32M Dataset · Flask</p>
