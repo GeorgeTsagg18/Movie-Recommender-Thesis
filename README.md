@@ -124,4 +124,15 @@ Movie-Recommender-Thesis/
 
 ---
 
+## 🎬 Attribution & Data Sources
+
+<a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">
+  <img src="static/img/tmdb-logo.svg" alt="TMDB Logo" width="160">
+</a>
+
+> This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+- Movie metadata and ratings aggregated from the [MovieLens 32M Dataset](https://grouplens.org/datasets/movielens/32m/) (GroupLens Research).
+- Facial emotion recognition trained on the [FER-2013 Dataset](https://www.kaggle.com/datasets/msambare/fer2013).
+
 

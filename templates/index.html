@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="el">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -13,39 +13,71 @@
     <header class="app-header">
         <div class="container header-container">
             <a href="/" class="logo-box">
-                <span class="logo-mark" aria-hidden="true">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                        <rect x="2.5" y="4.5" width="19" height="15" rx="3" stroke="currentColor" stroke-width="1.8"/>
-                        <path d="M9.5 9L15.5 12L9.5 15V9Z" fill="currentColor"/>
-                    </svg>
+                <span class="film-trio-mark" aria-hidden="true">
+                    <span class="bar bar-orange"></span>
+                    <span class="bar bar-green"></span>
+                    <span class="bar bar-blue"></span>
                 </span>
                 <div>
                     <h1 class="logo-title">MoodFlix</h1>
-                    <p class="logo-subtitle">AI Emotion Cinema</p>
+                    <p class="logo-subtitle">Emotion Cinema</p>
                 </div>
             </a>
 
             <nav class="header-nav">
+                <a href="#scanner-section" class="nav-link">SCANNER</a>
+                <a href="#recommendations-section" class="nav-link">FILMS</a>
                 <span class="nav-pill">CNN · FER-2013</span>
-                <span class="nav-pill">MOVIELENS 32M</span>
-                <span class="nav-pill nav-pill-accent">WEBCAM READY</span>
+                <span class="nav-pill nav-pill-blue">MOVIELENS 32M</span>
+                <span class="nav-pill nav-pill-green">LIVE AI</span>
             </nav>
         </div>
     </header>
 
-    <main class="container main-content">
-        <!-- Editorial Intro Strip -->
-        <section class="hero-strip">
-            <h2 class="hero-heading">Η διάθεσή σου. <span>Η επόμενη ταινία σου.</span></h2>
-            <p class="hero-sub">Σκάναρε την έκφρασή σου με την κάμερα και ανακάλυψε κορυφαίες ταινίες από το MovieLens, προσαρμοσμένες στο συναίσθημά σου.</p>
-        </section>
+    <!-- Full-width Atmospheric Cinema Hero -->
+    <section class="cinema-hero">
+        <div class="hero-backdrop-glow" aria-hidden="true"></div>
+        <div class="container hero-inner">
+            <span class="hero-kicker">FACIAL EXPRESSION RECOGNITION × FILM DISCOVERY</span>
+            <h2 class="hero-heading">
+                Track your mood.<br>
+                <span>Discover films worth watching.</span>
+            </h2>
+            <p class="hero-sub">
+                Scan your expression via webcam and get instant film recommendations ranked across <strong>32 million+ ratings</strong>, complete with live TMDB posters.
+            </p>
 
-        <!-- Ενότητα Κάμερας & Ανάλυσης -->
-        <section class="control-grid">
+            <div class="hero-stats-bar">
+                <div class="stat-chip">
+                    <span class="stat-dot dot-orange"></span>
+                    <strong>84,432</strong> Films
+                </div>
+                <div class="stat-chip">
+                    <span class="stat-dot dot-green"></span>
+                    <strong>32M+</strong> Ratings
+                </div>
+                <div class="stat-chip">
+                    <span class="stat-dot dot-blue"></span>
+                    <strong>7</strong> CNN Emotions
+                </div>
+                <div class="stat-chip">
+                    <span class="stat-dot dot-purple"></span>
+                    <strong>TMDB</strong> Live Posters
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <main class="container main-content">
+        <!-- Camera & Emotion Analysis Section -->
+        <section id="scanner-section" class="control-grid">
             <div class="panel camera-panel">
                 <div class="panel-header">
-                    <h3 class="panel-title">ΑΝΙΧΝΕΥΣΗ ΚΑΜΕΡΑΣ</h3>
-                    <span id="camera-status" class="status-indicator">ΑΝΕΝΕΡΓΗ</span>
+                    <div class="panel-title-group">
+                        <span class="panel-accent-bar bar-green"></span>
+                        <h3 class="panel-title">LIVE MOOD SCANNER</h3>
+                    </div>
+                    <span id="camera-status" class="status-indicator">INACTIVE</span>
                 </div>
 
                 <div class="video-wrapper">
@@ -56,7 +88,8 @@
                     </div>
                     <div id="camera-placeholder" class="camera-placeholder">
                         <span class="placeholder-icon">🎞️</span>
-                        <p>Πάτα <strong>«Έναρξη Κάμερας»</strong> για να ενεργοποιήσεις τον φακό</p>
+                        <p>Click <strong>"Start Camera"</strong> to activate your webcam</p>
+                        <small>Your video stays private — only a single frame is analyzed on demand</small>
                     </div>
                     <div id="scan-overlay" class="scan-overlay" style="display: none;">
                         <div class="scanner-line"></div>
@@ -65,88 +98,102 @@
 
                 <div class="camera-controls">
                     <button id="btn-toggle-camera" class="btn btn-secondary">
-                        <span class="btn-icon">▶</span> Έναρξη Κάμερας
+                        <span class="btn-icon">▶</span> Start Camera
                     </button>
                     <button id="btn-capture" class="btn btn-primary" disabled>
-                        <span class="btn-icon">⚡</span> Ανάλυση Διάθεσης
+                        <span class="btn-icon">⚡</span> Analyze Mood
                     </button>
                 </div>
 
                 <div id="camera-alert" class="inline-alert" role="alert" style="display: none;"></div>
 
-                <!-- Επιλογή Στρατηγικής Συστάσεων -->
+                <!-- Recommendation Strategy Selector -->
                 <div class="strategy-selector">
-                    <span class="selector-label">ΣΤΡΑΤΗΓΙΚΗ ΣΥΣΤΑΣΕΩΝ</span>
+                    <span class="selector-label">RECOMMENDATION STRATEGY</span>
                     <div class="radio-group">
                         <label class="radio-label">
                             <input type="radio" name="strategy" value="booster" checked>
-                            <div class="radio-card-content">
+                            <div class="radio-card-content card-booster">
                                 <div class="radio-title-row">
                                     <strong>🚀 Mood Booster</strong>
-                                    <span class="strategy-tag tag-teal">Ανύψωση</span>
+                                    <span class="strategy-tag tag-green">Uplift</span>
                                 </div>
-                                <small>Χαρούμενες & feel-good ταινίες για να φτιάξει η διάθεση</small>
+                                <small>Feel-good & uplifting films to brighten your mood</small>
                             </div>
                         </label>
                         <label class="radio-label">
                             <input type="radio" name="strategy" value="mirror">
-                            <div class="radio-card-content">
+                            <div class="radio-card-content card-mirror">
                                 <div class="radio-title-row">
                                     <strong>🎭 Mood Mirror</strong>
-                                    <span class="strategy-tag tag-amber">Ταίριασμα</span>
+                                    <span class="strategy-tag tag-blue">Match</span>
                                 </div>
-                                <small>Ταινίες που ευθυγραμμίζονται με το τρέχον συναίσθημα</small>
+                                <small>Films that align directly with your current emotion</small>
                             </div>
                         </label>
                     </div>
                 </div>
 
-                <!-- Εναλλακτική: Χειροκίνητη Επιλογή -->
+                <!-- Manual Quick Select -->
                 <div class="manual-fallback">
-                    <span class="selector-label">Ή ΕΠΕΛΕΞΕ ΧΕΙΡΟΚΙΝΗΤΑ</span>
+                    <span class="selector-label">OR PICK AN EMOTION MANUALLY</span>
                     <div class="emotion-quick-select">
-                        <button class="btn-emo" data-emo="Happy">😄 Χαρά</button>
-                        <button class="btn-emo" data-emo="Sad">😢 Λύπη</button>
-                        <button class="btn-emo" data-emo="Angry">😠 Θυμός</button>
-                        <button class="btn-emo" data-emo="Surprise">😲 Έκπληξη</button>
-                        <button class="btn-emo" data-emo="Fear">😨 Φόβος</button>
-                        <button class="btn-emo" data-emo="Disgust">🤢 Αηδία</button>
-                        <button class="btn-emo" data-emo="Neutral">😐 Ουδέτερο</button>
+                        <button class="btn-emo" data-emo="Happy">😄 Happy</button>
+                        <button class="btn-emo" data-emo="Sad">😢 Sad</button>
+                        <button class="btn-emo" data-emo="Angry">😠 Angry</button>
+                        <button class="btn-emo" data-emo="Surprise">😲 Surprise</button>
+                        <button class="btn-emo" data-emo="Fear">😨 Fear</button>
+                        <button class="btn-emo" data-emo="Disgust">🤢 Disgust</button>
+                        <button class="btn-emo" data-emo="Neutral">😐 Neutral</button>
                     </div>
                 </div>
             </div>
 
-            <!-- Ενότητα Αποτελεσμάτων Συναισθήματος -->
-            <div class="panel result-panel">
+            <!-- Emotion Analysis Panel -->
+            <div id="result-panel" class="panel result-panel">
                 <div class="panel-header">
-                    <h3 class="panel-title">ΑΝΑΛΥΣΗ ΣΥΝΑΙΣΘΗΜΑΤΟΣ</h3>
-                    <span class="panel-meta">7 ΚΛΑΣΕΙΣ · SOFTMAX</span>
+                    <div class="panel-title-group">
+                        <span class="panel-accent-bar bar-orange"></span>
+                        <h3 class="panel-title">EMOTION TELEMETRY</h3>
+                    </div>
+                    <span class="panel-meta">7 CLASSES · SOFTMAX</span>
                 </div>
 
                 <div id="emotion-display" class="emotion-display">
                     <div class="placeholder-state">
-                        <span class="placeholder-badge">🎬</span>
-                        <h3>Έτοιμος για προβολή</h3>
-                        <p>Κοίταξε στην κάμερα και πάτα <strong>«Ανάλυση Διάθεσης»</strong> ή διάλεξε ένα συναίσθημα αριστερά για να δεις προτάσεις.</p>
+                        <div class="mood-orbit" aria-hidden="true">
+                            <span>😄</span><span>😢</span><span>😠</span><span>😲</span><span>😨</span><span>😐</span>
+                        </div>
+                        <h3>Ready for screening</h3>
+                        <p>Look into the webcam and click <strong>"Analyze Mood"</strong> or select an emotion pill to generate a personalized watchlist.</p>
+                        <div class="placeholder-hints">
+                            <span class="hint-chip hint-green">✓ Real-time 48×48 CNN</span>
+                            <span class="hint-chip hint-blue">✓ Bayesian Weighted Ranking</span>
+                        </div>
                     </div>
 
                     <div id="active-emotion" class="active-emotion" style="display: none;">
-                        <div class="dominant-emotion-box">
+                        <div id="dominant-box" class="dominant-emotion-box">
                             <span id="dominant-emoji" class="dominant-emoji">😄</span>
                             <div class="dominant-details">
-                                <span class="detected-label">ΚΥΡΙΑΡΧΟ ΣΥΝΑΙΣΘΗΜΑ</span>
-                                <h3 id="dominant-name">Χαρά (Happy)</h3>
+                                <span class="detected-label">DETECTED MOOD</span>
+                                <h3 id="dominant-name">Happy</h3>
                                 <div class="confidence-pill">
-                                    Βεβαιότητα: <strong id="dominant-conf">94.5%</strong>
+                                    Confidence: <strong id="dominant-conf">94.5%</strong>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Ανάλυση όλων των συναισθημάτων -->
+                        <div id="target-genres-box" class="target-genres-box" style="display: none;">
+                            <span class="selector-label">MATCHED GENRES FOR THIS MOOD</span>
+                            <div id="target-genres-list" class="target-genres-list"></div>
+                        </div>
+
+                        <!-- Probability Distribution -->
                         <div class="breakdown-container">
-                            <h4>ΚΑΤΑΝΟΜΗ ΠΙΘΑΝΟΤΗΤΩΝ</h4>
+                            <h4>SOFTMAX PROBABILITY HISTOGRAM</h4>
                             <div id="breakdown-list" class="breakdown-list">
-                                <!-- Συμπληρώνεται δυναμικά από JS -->
+                                <!-- Populated dynamically by JS -->
                             </div>
                         </div>
                     </div>
@@ -154,21 +201,21 @@
             </div>
         </section>
 
-        <!-- Ενότητα Προτεινόμενων Ταινιών -->
-        <section id="recommendations-section" class="recommendations-section" style="display: none;">
+        <!-- Letterboxd-style Film Poster Grid -->
+        <section id="recommendations-section" class="recommendations-section">
             <div class="section-header">
                 <div>
-                    <span class="section-kicker">ΕΠΙΛΟΓΕΣ ΓΙΑ ΕΣΕΝΑ</span>
-                    <h2 class="section-title">Προτεινόμενες Ταινίες</h2>
-                    <p id="section-subtitle" class="section-subtitle">Κατάταξη με βάση το MovieLens Weighted Rating (IMDb Bayesian Mean)</p>
+                    <span id="section-kicker" class="section-kicker">POPULAR ON MOODFLIX · TOP RATED</span>
+                    <h2 id="section-title" class="section-title">Featured Cinema Picks</h2>
+                    <p id="section-subtitle" class="section-subtitle">Top-rated films across 32M MovieLens ratings · Scan your mood above to personalize</p>
                 </div>
                 <button id="btn-refresh-movies" class="btn btn-secondary btn-refresh">
-                    <span>↻</span> Νέες Προτάσεις
+                    <span>↻</span> Shuffle Picks
                 </button>
             </div>
 
             <div id="movies-grid" class="movies-grid">
-                <!-- Συμπληρώνεται δυναμικά από JS -->
+                <!-- Populated dynamically on load and after emotion scan -->
             </div>
         </section>
     </main>
@@ -176,10 +223,20 @@
     <footer class="app-footer">
         <div class="container footer-content">
             <div class="footer-brand">
-                <span class="footer-icon">🎬</span>
-                <span><strong>MoodFlix</strong> · Πτυχιακή Εργασία (Emotion-Based Movie Recommender)</span>
+                <span class="film-trio-mark film-trio-sm" aria-hidden="true">
+                    <span class="bar bar-orange"></span>
+                    <span class="bar bar-green"></span>
+                    <span class="bar bar-blue"></span>
+                </span>
+                <span><strong>MoodFlix</strong> · BSc Thesis Project (Emotion-Based Movie Recommender)</span>
             </div>
-            <p>TensorFlow CNN (FER-2013) · OpenCV · MovieLens Dataset · Flask</p>
+            <p>TensorFlow CNN (FER-2013) · OpenCV · MovieLens 32M Dataset · Flask</p>
+        </div>
+        <div class="container footer-tmdb">
+            <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer" aria-label="The Movie Database (TMDB)">
+                <img src="{{ url_for('static', filename='img/tmdb-logo.svg') }}" alt="TMDB Logo" class="tmdb-logo">
+            </a>
+            <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
         </div>
     </footer>
 

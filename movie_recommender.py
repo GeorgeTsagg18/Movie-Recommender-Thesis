@@ -5,14 +5,14 @@ import pandas as pd
 
 class MovieRecommender:
     """
-    Σύστημα Συστάσεων Ταινιών βασισμένο σε Συναισθήματα και το MovieLens Dataset.
-    Χρησιμοποιεί προ-υπολογισμένο κατάλογο (MovieLens 32M -> movies_catalog.csv)
-    ή fallback στον φάκελο ml-latest-small, με τον αλγόριθμο Weighted Rating (IMDB formula).
+    Emotion-based movie recommendation engine using MovieLens data.
+    Loads the pre-aggregated MovieLens 32M catalog (movies_catalog.csv) when present,
+    falling back to ml-latest-small, and ranks films using the IMDB Weighted Rating formula.
     """
 
-    # Χαρτογράφηση Συναισθημάτων σε Είδη Ταινιών (Genres)
-    # - 'booster': Ανύψωση / Βελτίωση διάθεσης (Mood Repair)
-    # - 'mirror': Ταίριασμα με την τρέχουσα διάθεση (Mood Congruence)
+    # Emotion-to-genre mapping
+    # - 'booster': Mood Repair (uplifting / feel-good movies)
+    # - 'mirror': Mood Congruence (movies matching the current mood)
     EMOTION_GENRE_MAP = {
         'booster': {
             'Sad': ['Comedy', 'Animation', 'Adventure', 'Children', 'Musical'],
@@ -34,8 +34,8 @@ class MovieRecommender:
         }
     }
 
-    # Είδη που εξαιρούνται στο Mood Booster για αρνητικά συναισθήματα,
-    # ώστε να μην προτείνονται σκοτεινά/βίαια crime thrillers (π.χ. λόγω δευτερεύοντος tag Comedy).
+    # Genres excluded in Mood Booster mode for negative emotions
+    # to avoid dark/violent crime thrillers with secondary comedy tags.
     BOOSTER_EXCLUDE_GENRES = {
         'Sad': ['Horror', 'Crime', 'Thriller', 'War', 'Film-Noir'],
         'Angry': ['Horror', 'Crime', 'Thriller', 'War', 'Drama'],
@@ -52,7 +52,7 @@ class MovieRecommender:
 
     @staticmethod
     def _format_display_title(clean_title, full_title):
-        """Διορθώνει τίτλους με άρθρο στο τέλος (π.χ. 'Godfather, The' -> 'The Godfather')."""
+        """Move trailing MovieLens articles to the front (e.g. 'Godfather, The' -> 'The Godfather')."""
         title = str(clean_title).strip() if pd.notnull(clean_title) and str(clean_title).strip() else str(full_title).strip()
         match = re.match(r'^(.+),\s*(The|A|An)(?:\s*\((.+)\))?$', title, flags=re.IGNORECASE)
         if match:
@@ -63,10 +63,10 @@ class MovieRecommender:
         return title
 
     def _load_and_process_data(self):
-        """Φόρτωση από έτοιμο movies_catalog.csv (32M) ή fallback σε ακατέργαστο MovieLens."""
+        """Load pre-aggregated movies_catalog.csv (32M) or fall back to raw MovieLens CSVs."""
         if self.catalog_path and os.path.exists(self.catalog_path):
             df = pd.read_csv(self.catalog_path, dtype={'imdbId': str})
-            source_label = f"κατάλογο '{self.catalog_path}'"
+            source_label = f"catalog '{self.catalog_path}'"
         else:
             movies_path = os.path.join(self.data_dir, 'movies.csv')
             ratings_path = os.path.join(self.data_dir, 'ratings.csv')
@@ -85,7 +85,7 @@ class MovieRecommender:
             df = df.merge(links, on='movieId', how='left')
             df['year'] = df['title'].apply(lambda t: int(m.group(1)) if (m := re.search(r'\((\d{4})\)', str(t))) else pd.NA)
             df['clean_title'] = df['title'].apply(lambda t: re.sub(r'\s*\(\d{4}\)', '', str(t)).strip())
-            source_label = f"φάκελο '{self.data_dir}'"
+            source_label = f"directory '{self.data_dir}'"
 
         df['genres'] = df['genres'].fillna('')
         df['display_title'] = [
@@ -93,11 +93,11 @@ class MovieRecommender:
             for ct, ft in zip(df['clean_title'], df['title'])
         ]
 
-        # Αυτόματη επιλογή κατωφλίου ψήφων ανάλογα με το μέγεθος του dataset
+        # Automatically select minimum vote threshold based on catalog size
         if self.default_min_votes is None:
             self.default_min_votes = 500 if len(df) > 20000 else 20
 
-        # Υπολογισμός Weighted Rating (IMDB Formula):
+        # Compute Weighted Rating (IMDB Bayesian Mean):
         # WR = (v / (v + m)) * R + (m / (v + m)) * C
         qualified = df[df['vote_count'] >= self.default_min_votes]
         C = qualified['avg_rating'].mean() if len(qualified) > 0 else df['avg_rating'].mean()
@@ -108,21 +108,21 @@ class MovieRecommender:
         df['weighted_score'] = (v / (v + m) * R) + (m / (v + m) * C)
 
         self.combined_df = df
-        print(f"Επιτυχής φόρτωση {len(df):,} ταινιών από {source_label} (C={C:.2f}, m={m}).")
+        print(f"Loaded {len(df):,} movies from {source_label} (C={C:.2f}, m={m}).")
 
     def recommend(self, emotion, strategy='booster', top_n=10, min_votes=None, diverse=True):
         """
-        Προτείνει ταινίες με βάση το συναίσθημα.
+        Recommend movies based on the detected or selected emotion.
 
         :param emotion: 'Angry', 'Disgust', 'Fear', 'Happy', 'Neutral', 'Sad', 'Surprise'
-        :param strategy: 'booster' (βελτίωση διάθεσης) ή 'mirror' (ταίριασμα διάθεσης)
-        :param top_n: Πλήθος προτεινόμενων ταινιών
-        :param min_votes: Ελάχιστος αριθμός ψήφων
-        :param diverse: Αν True, επιλέγει τυχαία από τις κορυφαίες για ποικιλία σε κάθε κλήση
-        :return: List of dicts με τις προτεινόμενες ταινίες
+        :param strategy: 'booster' (Mood Repair) or 'mirror' (Mood Congruence)
+        :param top_n: Number of movies to return
+        :param min_votes: Minimum vote count threshold
+        :param diverse: If True, sample from top candidates for variety across requests
+        :return: List of JSON-serializable movie dicts
         """
         if emotion not in self.EMOTION_GENRE_MAP['booster']:
-            raise ValueError(f"Μη έγκυρο συναίσθημα '{emotion}'.")
+            raise ValueError(f"Invalid emotion '{emotion}'.")
         if strategy not in self.EMOTION_GENRE_MAP:
             strategy = 'booster'
 
@@ -133,19 +133,18 @@ class MovieRecommender:
         pattern = '|'.join(target_genres)
         matched = filtered[filtered['genres'].str.contains(pattern, case=False, na=False)].copy()
 
-        # Εξαίρεση ακατάλληλων ειδών στο Mood Booster (με fallback αν αδειάσει η λίστα)
+        # Exclude clashing dark genres in Mood Booster mode (with fallback if too few remain)
         if strategy == 'booster' and emotion in self.BOOSTER_EXCLUDE_GENRES:
             exclude_pattern = '|'.join(self.BOOSTER_EXCLUDE_GENRES[emotion])
             cleaned = matched[~matched['genres'].str.contains(exclude_pattern, case=False, na=False)]
             if len(cleaned) >= top_n:
                 matched = cleaned
 
-        # Καταμέτρηση πόσα από τα ζητούμενα είδη ταιριάζουν σε κάθε ταινία
+        # Count matching target genres per film for subtle relevance tie-breaking
         matched['genre_hits'] = matched['genres'].apply(
             lambda g_str: sum(1 for tg in target_genres if tg in g_str.split('|'))
         )
 
-        # Συνδυαστικό rank score: κυριαρχεί το weighted_score, με ήπιο bonus συνάφειας ειδών
         matched['rank_score'] = matched['weighted_score'] + (matched['genre_hits'] * 0.08)
         sorted_movies = matched.sort_values(by='rank_score', ascending=False)
 
@@ -156,6 +155,11 @@ class MovieRecommender:
         else:
             selected = sorted_movies.head(top_n)
 
+        return self._format_results(selected)
+
+    @staticmethod
+    def _format_results(selected):
+        """Serialize selected DataFrame rows into JSON-ready movie dictionaries."""
         results = []
         for _, row in selected.iterrows():
             raw_imdb = str(row['imdbId']).strip() if pd.notnull(row['imdbId']) else ''
@@ -173,17 +177,24 @@ class MovieRecommender:
                 'tmdb_id': int(row['tmdbId']) if pd.notnull(row['tmdbId']) else None,
                 'imdb_id': imdb_clean
             })
-
         return results
+
+    def get_featured(self, top_n=10):
+        """Return top-rated diverse films across the catalog for the initial showcase."""
+        qualified = self.combined_df[self.combined_df['vote_count'] >= self.default_min_votes]
+        sorted_movies = qualified.sort_values(by='weighted_score', ascending=False)
+        pool = sorted_movies.head(min(len(sorted_movies), top_n * 4))
+        selected = pool.sample(n=min(top_n, len(pool))).sort_values(by='weighted_score', ascending=False)
+        return self._format_results(selected)
 
 
 if __name__ == '__main__':
     recommender = MovieRecommender()
 
-    print("\n--- Δοκιμή Σύστασης για 'Sad' με Strategy 'booster' (Ανύψωση Διάθεσης) ---")
+    print("\n--- Test Recommendation for 'Sad' with Strategy 'booster' ---")
     for i, m in enumerate(recommender.recommend('Sad', strategy='booster', top_n=5, diverse=False), 1):
-        print(f"{i}. {m['title']} ({m['year']}) - {', '.join(m['genres'])} | ⭐ {m['rating']}/5 ({m['votes']:,} ψήφοι)")
+        print(f"{i}. {m['title']} ({m['year']}) - {', '.join(m['genres'])} | ⭐ {m['rating']}/5 ({m['votes']:,} votes)")
 
-    print("\n--- Δοκιμή Σύστασης για 'Fear' με Strategy 'mirror' (Ταίριασμα Διάθεσης) ---")
+    print("\n--- Test Recommendation for 'Fear' with Strategy 'mirror' ---")
     for i, m in enumerate(recommender.recommend('Fear', strategy='mirror', top_n=5, diverse=False), 1):
-        print(f"{i}. {m['title']} ({m['year']}) - {', '.join(m['genres'])} | ⭐ {m['rating']}/5 ({m['votes']:,} ψήφοι)")
+        print(f"{i}. {m['title']} ({m['year']}) - {', '.join(m['genres'])} | ⭐ {m['rating']}/5 ({m['votes']:,} votes)")

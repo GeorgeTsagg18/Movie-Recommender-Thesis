@@ -14,8 +14,9 @@ from tensorflow.keras.models import load_model
 
 from movie_recommender import MovieRecommender
 
+
 def _load_local_env(env_path='.env'):
-    """Φορτώνει μεταβλητές περιβάλλοντος από τοπικό αρχείο .env (αν υπάρχει)."""
+    """Load environment variables from a local .env file if present."""
     if not os.path.exists(env_path):
         return
     with open(env_path, 'r', encoding='utf-8') as f:
@@ -29,45 +30,47 @@ def _load_local_env(env_path='.env'):
             if key and key not in os.environ:
                 os.environ[key] = val
 
+
 _load_local_env()
 
-# Αρχικοποίηση Flask App
+# Initialize Flask App
 app = Flask(__name__)
 
-# Ρυθμίσεις TMDB API & cache για αφίσες ταινιών
+# TMDB API configuration & poster cache
 TMDB_API_KEY = os.environ.get('TMDB_API_KEY', '').strip()
 TMDB_READ_TOKEN = os.environ.get('TMDB_READ_TOKEN', '').strip()
 TMDB_IMAGE_BASE = 'https://image.tmdb.org/t/p/w500'
 poster_cache = {}
 poster_cache_lock = threading.Lock()
 
-# 1. Φόρτωση Μοντέλου Συναισθημάτων
-print("Φόρτωση του εκπαιδευμένου μοντέλου συναισθημάτων...")
+# 1. Load trained emotion recognition model
+print("Loading trained emotion model...")
 emotion_model = load_model('emotion_model.h5')
 model_lock = threading.Lock()
 input_channels = emotion_model.input_shape[-1]
 emotion_labels = ['Angry', 'Disgust', 'Fear', 'Happy', 'Neutral', 'Sad', 'Surprise']
-print(f"Το μοντέλο φορτώθηκε ({input_channels} channels).")
+print(f"Emotion model loaded ({input_channels} channel(s)).")
 
-# 2. Φόρτωση Haar Cascade για ανίχνευση προσώπου
+# 2. Load Haar Cascade face detector
 face_classifier = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
 
-# 3. Αρχικοποίηση Movie Recommender (φορτώνει αυτόματα το movies_catalog.csv από 32M αν υπάρχει)
+# 3. Initialize Movie Recommender (automatically loads movies_catalog.csv if present)
 recommender = MovieRecommender()
 
-# Emojis και περιγραφές για κάθε συναίσθημα
+# Emotion UI metadata
 EMOTION_META = {
-    'Happy': {'emoji': '😄', 'label_el': 'Χαρά', 'color': '#22c55e'},
-    'Sad': {'emoji': '😢', 'label_el': 'Λύπη', 'color': '#3b82f6'},
-    'Angry': {'emoji': '😠', 'label_el': 'Θυμός', 'color': '#ef4444'},
-    'Surprise': {'emoji': '😲', 'label_el': 'Έκπληξη', 'color': '#eab308'},
-    'Fear': {'emoji': '😨', 'label_el': 'Φόβος', 'color': '#a855f7'},
-    'Disgust': {'emoji': '🤢', 'label_el': 'Αηδία', 'color': '#f97316'},
-    'Neutral': {'emoji': '😐', 'label_el': 'Ουδέτερο', 'color': '#94a3b8'}
+    'Happy': {'emoji': '😄', 'label': 'Happy', 'color': '#22c55e'},
+    'Sad': {'emoji': '😢', 'label': 'Sad', 'color': '#3b82f6'},
+    'Angry': {'emoji': '😠', 'label': 'Angry', 'color': '#ef4444'},
+    'Surprise': {'emoji': '😲', 'label': 'Surprise', 'color': '#eab308'},
+    'Fear': {'emoji': '😨', 'label': 'Fear', 'color': '#a855f7'},
+    'Disgust': {'emoji': '🤢', 'label': 'Disgust', 'color': '#f97316'},
+    'Neutral': {'emoji': '😐', 'label': 'Neutral', 'color': '#94a3b8'}
 }
 
+
 def decode_base64_image(image_data):
-    """Αποκωδικοποίηση εικόνας Base64 από τον browser σε OpenCV format (BGR)."""
+    """Decode a Base64-encoded browser image into an OpenCV BGR array."""
     if not isinstance(image_data, str) or not image_data.strip():
         return None
     if ',' in image_data:
@@ -81,14 +84,16 @@ def decode_base64_image(image_data):
         return None
     return cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
 
+
 def _cache_poster(tmdb_id, value):
     with poster_cache_lock:
         if len(poster_cache) >= 5000:
             poster_cache.clear()
         poster_cache[tmdb_id] = value
 
+
 def fetch_tmdb_poster(tmdb_id):
-    """Ανάκτηση URL αφίσας από το TMDB API με in-memory caching."""
+    """Fetch a movie poster URL from TMDB API with in-memory caching."""
     if not tmdb_id or (not TMDB_API_KEY and not TMDB_READ_TOKEN):
         return None
 
@@ -117,8 +122,9 @@ def fetch_tmdb_poster(tmdb_id):
         pass
     return None
 
+
 def attach_posters(movies):
-    """Προσθέτει παράλληλα το poster_url σε κάθε προτεινόμενη ταινία."""
+    """Concurrently enrich recommended movies with TMDB poster URLs."""
     if not movies or (not TMDB_API_KEY and not TMDB_READ_TOKEN):
         return movies
 
@@ -126,35 +132,36 @@ def attach_posters(movies):
         movie['poster_url'] = fetch_tmdb_poster(movie.get('tmdb_id'))
         return movie
 
-    with ThreadPoolExecutor(max_workers=min(len(movies), 9)) as executor:
+    with ThreadPoolExecutor(max_workers=min(len(movies), 10)) as executor:
         return list(executor.map(enrich, movies))
+
 
 @app.route('/')
 def index():
-    """Κεντρική σελίδα της εφαρμογής."""
+    """Serve the main MoodFlix web application."""
     return render_template('index.html', emotion_meta=EMOTION_META)
+
 
 @app.route('/api/analyze-and-recommend', methods=['POST'])
 def analyze_and_recommend():
     """
-    Endpoint που δέχεται το snapshot της κάμερας, εντοπίζει το πρόσωπο,
-    προβλέπει το συναίσθημα και επιστρέφει απευθείας προτάσεις ταινιών.
+    Accept a webcam snapshot, detect the face, predict the emotion,
+    and return matching movie recommendations.
     """
     try:
         data = request.get_json(silent=True)
         if not data or 'image' not in data:
-            return jsonify({'success': False, 'error': 'Δεν στάλθηκε εικόνα'}), 400
+            return jsonify({'success': False, 'error': 'No image was provided.'}), 400
 
         strategy = data.get('strategy', 'booster')
         if strategy not in ['booster', 'mirror']:
             strategy = 'booster'
 
-        # Αποκωδικοποίηση εικόνας
         frame = decode_base64_image(data['image'])
         if frame is None:
-            return jsonify({'success': False, 'error': 'Αποτυχία ανάγνωσης εικόνας'}), 400
+            return jsonify({'success': False, 'error': 'Invalid or corrupted image data.'}), 400
 
-        # Μετατροπή σε grayscale για εντοπισμό προσώπου
+        # Convert to grayscale for Haar Cascade face detection
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         faces = face_classifier.detectMultiScale(gray, scaleFactor=1.3, minNeighbors=5)
 
@@ -162,14 +169,14 @@ def analyze_and_recommend():
             return jsonify({
                 'success': False,
                 'no_face': True,
-                'error': 'Δεν εντοπίστηκε πρόσωπο. Κοίταξε καθαρά την κάμερα με καλό φωτισμό!'
+                'error': 'No face detected. Please face the camera in good lighting and try again.'
             })
 
-        # Επιλογή του μεγαλύτερου προσώπου στο κάδρο (αν υπάρχουν περισσότερα)
+        # Pick the largest face in frame
         faces = sorted(faces, key=lambda f: f[2] * f[3], reverse=True)
         (x, y, w, h) = faces[0]
 
-        # Προετοιμασία εισόδου για το CNN (48x48)
+        # Prepare 48x48 model input
         if input_channels == 1:
             roi = gray[y:y+h, x:x+w]
             roi_resized = cv2.resize(roi, (48, 48), interpolation=cv2.INTER_AREA)
@@ -181,33 +188,31 @@ def analyze_and_recommend():
             roi_resized = cv2.resize(roi_rgb, (48, 48), interpolation=cv2.INTER_AREA)
             roi_input = roi_resized.astype('float32')
 
-        roi_input = np.expand_dims(roi_input, axis=0) # (1, 48, 48, C)
+        roi_input = np.expand_dims(roi_input, axis=0)  # (1, 48, 48, C)
 
-        # Πρόβλεψη συναισθήματος (thread-safe για χρήση με Gunicorn threads)
+        # Thread-safe inference for Gunicorn multi-threaded workers
         with model_lock:
             preds = emotion_model.predict(roi_input, verbose=0)[0]
         max_idx = int(np.argmax(preds))
         dominant_emotion = emotion_labels[max_idx]
         confidence = float(preds[max_idx] * 100)
 
-        # Όλα τα συναισθήματα με τα ποσοστά τους
         all_emotions = []
         for i, emo in enumerate(emotion_labels):
             all_emotions.append({
                 'emotion': emo,
-                'label_el': EMOTION_META[emo]['label_el'],
+                'label': EMOTION_META[emo]['label'],
                 'emoji': EMOTION_META[emo]['emoji'],
                 'color': EMOTION_META[emo]['color'],
                 'percentage': round(float(preds[i] * 100), 1)
             })
-        # Ταξινόμηση κατά ποσοστό φθίνουσα
-        all_emotions = sorted(all_emotions, key=lambda x: x['percentage'], reverse=True)
+        all_emotions = sorted(all_emotions, key=lambda item: item['percentage'], reverse=True)
 
-        # Λήψη προτάσεων ταινιών βάσει του κυρίαρχου συναισθήματος
+        target_genres = recommender.EMOTION_GENRE_MAP[strategy].get(dominant_emotion, [])
         movies = attach_posters(recommender.recommend(
             emotion=dominant_emotion,
             strategy=strategy,
-            top_n=9,
+            top_n=10,
             diverse=True
         ))
 
@@ -215,10 +220,11 @@ def analyze_and_recommend():
             'success': True,
             'emotion': {
                 'name': dominant_emotion,
-                'label_el': EMOTION_META[dominant_emotion]['label_el'],
+                'label': EMOTION_META[dominant_emotion]['label'],
                 'emoji': EMOTION_META[dominant_emotion]['emoji'],
                 'color': EMOTION_META[dominant_emotion]['color'],
                 'confidence': round(confidence, 1),
+                'target_genres': target_genres,
                 'breakdown': all_emotions
             },
             'strategy': strategy,
@@ -226,12 +232,13 @@ def analyze_and_recommend():
         })
 
     except Exception as e:
-        print(f"Σφάλμα κατά την επεξεργασία: {e}")
-        return jsonify({'success': False, 'error': str(e)}), 500
+        print(f"Error during emotion analysis: {e}")
+        return jsonify({'success': False, 'error': 'Internal server error during analysis.'}), 500
+
 
 @app.route('/api/recommend-manual', methods=['POST'])
 def recommend_manual():
-    """Endpoint για χειροκίνητη επιλογή συναισθήματος χωρίς κάμερα."""
+    """Endpoint for manual emotion selection without a camera."""
     try:
         data = request.get_json(silent=True) or {}
         emotion = data.get('emotion', 'Happy')
@@ -239,14 +246,16 @@ def recommend_manual():
         if strategy not in ['booster', 'mirror']:
             strategy = 'booster'
 
-        movies = attach_posters(recommender.recommend(emotion=emotion, strategy=strategy, top_n=9, diverse=True))
+        target_genres = recommender.EMOTION_GENRE_MAP[strategy].get(emotion, [])
+        movies = attach_posters(recommender.recommend(emotion=emotion, strategy=strategy, top_n=10, diverse=True))
         return jsonify({
             'success': True,
             'emotion': {
                 'name': emotion,
-                'label_el': EMOTION_META.get(emotion, {}).get('label_el', emotion),
+                'label': EMOTION_META.get(emotion, {}).get('label', emotion),
                 'emoji': EMOTION_META.get(emotion, {}).get('emoji', '🎬'),
-                'color': EMOTION_META.get(emotion, {}).get('color', '#3b82f6')
+                'color': EMOTION_META.get(emotion, {}).get('color', '#3b82f6'),
+                'target_genres': target_genres
             },
             'strategy': strategy,
             'movies': movies
@@ -254,13 +263,25 @@ def recommend_manual():
     except ValueError as e:
         return jsonify({'success': False, 'error': str(e)}), 400
     except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 500
+        print(f"Error in manual recommendation: {e}")
+        return jsonify({'success': False, 'error': 'Internal server error.'}), 500
+
+
+@app.route('/api/featured', methods=['GET'])
+def featured_movies():
+    """Return top-rated films to populate the initial cinema grid on load."""
+    try:
+        movies = attach_posters(recommender.get_featured(top_n=10))
+        return jsonify({'success': True, 'movies': movies})
+    except Exception as e:
+        print(f"Error loading featured movies: {e}")
+        return jsonify({'success': False, 'error': 'Could not load featured films.'}), 500
+
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
-    print("\n" + "="*60)
-    print("🚀 Το Web App εκκινεί! Άνοιξε στον browser σου:")
+    print("\n" + "=" * 60)
+    print("🚀 MoodFlix Web App is starting! Open in your browser:")
     print(f"👉 http://localhost:{port}")
-    print("="*60 + "\n")
+    print("=" * 60 + "\n")
     app.run(host='0.0.0.0', port=port, debug=False)
-
