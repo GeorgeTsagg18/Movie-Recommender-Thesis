@@ -3,16 +3,43 @@ os.environ["HDF5_USE_FILE_LOCKING"] = "FALSE"
 os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'
 
 import base64
+import binascii
+from concurrent.futures import ThreadPoolExecutor
 import threading
 import cv2
 import numpy as np
+import requests
 from flask import Flask, render_template, request, jsonify
 from tensorflow.keras.models import load_model
 
 from movie_recommender import MovieRecommender
 
+def _load_local_env(env_path='.env'):
+    """Φορτώνει μεταβλητές περιβάλλοντος από τοπικό αρχείο .env (αν υπάρχει)."""
+    if not os.path.exists(env_path):
+        return
+    with open(env_path, 'r', encoding='utf-8') as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith('#') or '=' not in line:
+                continue
+            key, val = line.split('=', 1)
+            key = key.strip()
+            val = val.strip().strip('"').strip("'")
+            if key and key not in os.environ:
+                os.environ[key] = val
+
+_load_local_env()
+
 # Αρχικοποίηση Flask App
 app = Flask(__name__)
+
+# Ρυθμίσεις TMDB API & cache για αφίσες ταινιών
+TMDB_API_KEY = os.environ.get('TMDB_API_KEY', '').strip()
+TMDB_READ_TOKEN = os.environ.get('TMDB_READ_TOKEN', '').strip()
+TMDB_IMAGE_BASE = 'https://image.tmdb.org/t/p/w500'
+poster_cache = {}
+poster_cache_lock = threading.Lock()
 
 # 1. Φόρτωση Μοντέλου Συναισθημάτων
 print("Φόρτωση του εκπαιδευμένου μοντέλου συναισθημάτων...")
@@ -25,8 +52,8 @@ print(f"Το μοντέλο φορτώθηκε ({input_channels} channels).")
 # 2. Φόρτωση Haar Cascade για ανίχνευση προσώπου
 face_classifier = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
 
-# 3. Αρχικοποίηση Movie Recommender
-recommender = MovieRecommender(data_dir='ml-latest-small', default_min_votes=20)
+# 3. Αρχικοποίηση Movie Recommender (φορτώνει αυτόματα το movies_catalog.csv από 32M αν υπάρχει)
+recommender = MovieRecommender()
 
 # Emojis και περιγραφές για κάθε συναίσθημα
 EMOTION_META = {
@@ -41,12 +68,66 @@ EMOTION_META = {
 
 def decode_base64_image(image_data):
     """Αποκωδικοποίηση εικόνας Base64 από τον browser σε OpenCV format (BGR)."""
+    if not isinstance(image_data, str) or not image_data.strip():
+        return None
     if ',' in image_data:
-        image_data = image_data.split(',')[1]
-    image_bytes = base64.b64decode(image_data)
+        image_data = image_data.split(',', 1)[1]
+    try:
+        image_bytes = base64.b64decode(image_data, validate=True)
+    except (binascii.Error, ValueError):
+        return None
     np_arr = np.frombuffer(image_bytes, np.uint8)
-    image = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
-    return image
+    if np_arr.size == 0:
+        return None
+    return cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
+
+def _cache_poster(tmdb_id, value):
+    with poster_cache_lock:
+        if len(poster_cache) >= 5000:
+            poster_cache.clear()
+        poster_cache[tmdb_id] = value
+
+def fetch_tmdb_poster(tmdb_id):
+    """Ανάκτηση URL αφίσας από το TMDB API με in-memory caching."""
+    if not tmdb_id or (not TMDB_API_KEY and not TMDB_READ_TOKEN):
+        return None
+
+    with poster_cache_lock:
+        if tmdb_id in poster_cache:
+            return poster_cache[tmdb_id]
+
+    url = f"https://api.themoviedb.org/3/movie/{tmdb_id}"
+    headers = {'Accept': 'application/json'}
+    params = {}
+    if TMDB_READ_TOKEN:
+        headers['Authorization'] = f"Bearer {TMDB_READ_TOKEN}"
+    else:
+        params['api_key'] = TMDB_API_KEY
+
+    try:
+        resp = requests.get(url, headers=headers, params=params, timeout=2.5)
+        if resp.status_code == 200:
+            poster_path = resp.json().get('poster_path')
+            poster_url = f"{TMDB_IMAGE_BASE}{poster_path}" if poster_path else None
+            _cache_poster(tmdb_id, poster_url)
+            return poster_url
+        if resp.status_code == 404:
+            _cache_poster(tmdb_id, None)
+    except requests.RequestException:
+        pass
+    return None
+
+def attach_posters(movies):
+    """Προσθέτει παράλληλα το poster_url σε κάθε προτεινόμενη ταινία."""
+    if not movies or (not TMDB_API_KEY and not TMDB_READ_TOKEN):
+        return movies
+
+    def enrich(movie):
+        movie['poster_url'] = fetch_tmdb_poster(movie.get('tmdb_id'))
+        return movie
+
+    with ThreadPoolExecutor(max_workers=min(len(movies), 9)) as executor:
+        return list(executor.map(enrich, movies))
 
 @app.route('/')
 def index():
@@ -60,7 +141,7 @@ def analyze_and_recommend():
     προβλέπει το συναίσθημα και επιστρέφει απευθείας προτάσεις ταινιών.
     """
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
         if not data or 'image' not in data:
             return jsonify({'success': False, 'error': 'Δεν στάλθηκε εικόνα'}), 400
 
@@ -123,12 +204,12 @@ def analyze_and_recommend():
         all_emotions = sorted(all_emotions, key=lambda x: x['percentage'], reverse=True)
 
         # Λήψη προτάσεων ταινιών βάσει του κυρίαρχου συναισθήματος
-        movies = recommender.recommend(
+        movies = attach_posters(recommender.recommend(
             emotion=dominant_emotion,
             strategy=strategy,
             top_n=9,
             diverse=True
-        )
+        ))
 
         return jsonify({
             'success': True,
@@ -152,10 +233,13 @@ def analyze_and_recommend():
 def recommend_manual():
     """Endpoint για χειροκίνητη επιλογή συναισθήματος χωρίς κάμερα."""
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         emotion = data.get('emotion', 'Happy')
         strategy = data.get('strategy', 'booster')
-        movies = recommender.recommend(emotion=emotion, strategy=strategy, top_n=9, diverse=True)
+        if strategy not in ['booster', 'mirror']:
+            strategy = 'booster'
+
+        movies = attach_posters(recommender.recommend(emotion=emotion, strategy=strategy, top_n=9, diverse=True))
         return jsonify({
             'success': True,
             'emotion': {
@@ -167,6 +251,8 @@ def recommend_manual():
             'strategy': strategy,
             'movies': movies
         })
+    except ValueError as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
 

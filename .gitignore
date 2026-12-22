@@ -12,3 +12,9 @@ __pycache__/
 *.pyc
 .DS_Store
 .vscode/
+
+# Μεγάλο ακατέργαστο dataset MovieLens 32M (χρησιμοποιούμε το movies_catalog.csv)
+ml-32m/
+
+# Τοπικά API keys (π.χ. TMDB_API_KEY)
+.env
