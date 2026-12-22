@@ -1,9 +1,11 @@
 venv/
 fer2013/
+ml-32m/
 .git/
 __pycache__/
 *.pyc
 .DS_Store
 .vscode/
+.env
 train_emotion_model.py
 webcam_test.py

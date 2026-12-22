@@ -21,8 +21,7 @@ RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt
 
 # Αντιγραφή μόνο των απαραίτητων αρχείων για το Web App
-COPY --chown=user app.py movie_recommender.py emotion_model.h5 ./
-COPY --chown=user ml-latest-small/ ./ml-latest-small/
+COPY --chown=user app.py movie_recommender.py emotion_model.h5 movies_catalog.csv ./
 COPY --chown=user templates/ ./templates/
 COPY --chown=user static/ ./static/
 
